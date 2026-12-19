@@ -1,0 +1,7 @@
+{% extends 'base.html' %}{% import '_tables.html' as t %}
+{% block title %}Shifts{% endblock %}
+{% block content %}
+<div class="head"><h1>Shifts</h1><a class="button" href="{{ url_for('edit', kind='shift') }}">Assign volunteer</a></div>
+<p class="hint">Log the hours first, then verify. Verified hours are locked.</p>
+{{ t.shifts(shifts) }}
+{% endblock %}

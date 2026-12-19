@@ -1,0 +1,59 @@
+:root { --ink: #1b2430; --muted: #566170; --line: #d8dde3; --bg: #f5f6f8; --accent: #0b5c6b; --ok: #1c6b3c; --bad: #a32020; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 "Segoe UI", system-ui, sans-serif; }
+header { background: var(--ink); padding: .9rem max(1rem, calc((100vw - 72rem) / 2)); display: flex; flex-wrap: wrap; gap: .6rem 2rem; align-items: center; justify-content: space-between; }
+header a { color: #fff; text-decoration: none; }
+.brand { font-weight: 600; }
+.brand small { font-weight: 400; color: #bcc6d1; }
+nav { display: flex; flex-wrap: wrap; gap: .25rem; }
+nav a { padding: .3rem .7rem; border-radius: 4px; }
+nav a:hover { background: #35414f; }
+nav a[aria-current] { background: #fff; color: var(--ink); }
+main { max-width: 72rem; margin: 0 auto; padding: 1.5rem 1rem 4rem; }
+h1 { font-size: 1.7rem; line-height: 1.2; margin: .4rem 0; }
+h2 { font-size: 1.15rem; margin: 0; }
+h3 { font-size: .9rem; margin: 1rem 0 .3rem; }
+section { margin-top: 2.2rem; }
+section > h2 { margin-bottom: .6rem; }
+a { color: var(--accent); }
+small, .hint { color: var(--muted); }
+.hint { margin: .2rem 0 1rem; }
+.head { display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: center; justify-content: space-between; margin-bottom: .6rem; }
+.scroll { overflow-x: auto; background: #fff; border: 1px solid var(--line); border-radius: 6px; }
+table { width: 100%; border-collapse: collapse; }
+th, td { padding: .55rem .8rem; text-align: left; border-bottom: 1px solid var(--line); vertical-align: middle; }
+tbody tr:last-child td { border-bottom: 0; }
+th { font-size: .85rem; color: var(--muted); white-space: nowrap; }
+.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.strong { font-weight: 600; }
+.empty { color: var(--muted); text-align: center; padding: 1.5rem; }
+.totals { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); margin: 1rem 0; background: #fff; border: 1px solid var(--line); border-radius: 6px; }
+.totals div { padding: .9rem 1.1rem; }
+.totals dt { color: var(--muted); }
+.totals dd { margin: 0; font-size: 1.6rem; font-weight: 600; }
+button, .button { display: inline-block; font: inherit; padding: .4rem .9rem; border: 1px solid var(--accent); border-radius: 4px; background: var(--accent); color: #fff; text-decoration: none; cursor: pointer; white-space: nowrap; }
+button:hover, .button:hover { background: #084753; }
+.quiet { background: #fff; color: var(--accent); }
+.quiet:hover { background: #e6f0f2; }
+:focus-visible { outline: 3px solid #e09a2b; outline-offset: 2px; }
+.actions { display: flex; gap: .6rem; align-items: center; }
+.actions form { display: flex; gap: .4rem; }
+input, select { font: inherit; padding: .4rem .6rem; border: 1px solid #8a94a0; border-radius: 4px; background: #fff; color: inherit; width: 100%; }
+input.hours { width: 5rem; }
+.fields { max-width: 32rem; display: grid; gap: 1rem; margin-top: 1rem; }
+label { display: block; font-weight: 600; margin-bottom: .2rem; }
+label small { font-weight: 400; }
+.tag { display: inline-block; padding: .05rem .55rem; border-radius: 4px; font-size: .85rem; background: #e7eaee; color: var(--ink); white-space: nowrap; }
+.tag.eligible, .tag.active { background: #dcf0e3; color: var(--ok); }
+.tag.planned { background: #e0ecf8; color: #1d4f82; }
+.tag.cancelled { background: #f8e0e0; color: var(--bad); }
+.notice, .result { padding: .7rem 1rem; border: 1px solid; border-radius: 6px; background: #fff; }
+.ok { border-color: var(--ok); background: #eef8f1; }
+.error { border-color: var(--bad); background: #fdf0f0; }
+.result .scroll { margin-top: .6rem; }
+article { background: #fff; border: 1px solid var(--line); border-radius: 6px; padding: 1rem 1.2rem; margin-top: 1rem; }
+article h2 small { display: block; font-size: .75rem; }
+pre { background: #eef1f4; padding: .8rem 1rem; border-radius: 4px; overflow-x: auto; font: .85rem/1.5 Consolas, monospace; margin: .5rem 0; }
+summary { cursor: pointer; color: var(--accent); }
+.sql { margin-top: 3rem; border-top: 1px solid var(--line); padding-top: 1rem; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }

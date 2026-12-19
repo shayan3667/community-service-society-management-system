@@ -1,0 +1,5 @@
+mysql-data/
+config.json
+__pycache__/
+.venv/
+.claude/

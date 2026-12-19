@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}{% endblock %} · Community Service Society</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<header>
+  <a class="brand" href="{{ url_for('dashboard') }}">Community Service Society <small>Management System</small></a>
+  <nav aria-label="Main">
+    {% for endpoint, label in [('dashboard', 'Dashboard'), ('volunteers', 'Volunteers'), ('campaigns', 'NGOs & Campaigns'), ('shifts', 'Shifts'), ('ledger', 'Donations & Aid'), ('demo', 'DB Demo')] %}
+    <a href="{{ url_for(endpoint) }}" {% if request.endpoint == endpoint %}aria-current="page"{% endif %}>{{ label }}</a>
+    {% endfor %}
+  </nav>
+</header>
+<main>
+  {% set messages = get_flashed_messages(with_categories=true) %}
+  {% for category, text in messages if category != 'sql' %}
+  <p class="notice {{ category }}" role="{{ 'alert' if category == 'error' else 'status' }}">{{ text }}</p>
+  {% endfor %}
+  {% block content %}{% endblock %}
+  {% set previous = messages|selectattr(0, 'equalto', 'sql')|list %}
+  {% if previous or g.queries %}
+  <details class="sql">
+    <summary>Show SQL</summary>
+    {% for _, text in previous %}<h3>Your last action</h3><pre>{{ text }}</pre>{% endfor %}
+    {% if g.queries %}<h3>This page</h3><pre>{{ g.queries|join('\n\n') }}</pre>{% endif %}
+  </details>
+  {% endif %}
+</main>
+</body>
+</html>

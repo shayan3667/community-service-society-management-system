@@ -1,0 +1,30 @@
+{% extends 'base.html' %}{% import '_tables.html' as t %}
+{% block title %}NGOs & Campaigns{% endblock %}
+{% block content %}
+<div class="head"><h1>Campaigns</h1><a class="button" href="{{ url_for('edit', kind='campaign') }}">Add campaign</a></div>
+<div class="scroll"><table>
+  <thead><tr><th>Campaign</th><th>Type</th><th>Partner NGO</th><th>Location</th><th>Dates</th><th>Status</th><th><span class="sr">Edit</span></th></tr></thead>
+  <tbody>
+  {% for c in campaigns %}
+  <tr><td><a href="{{ url_for('campaign', campaign_id=c.campaign_id) }}">{{ c.title }}</a></td><td>{{ c.drive_type }}</td><td>{{ c.ngo_name }}</td><td>{{ c.location or '–' }}</td>
+    <td>{{ c.start_date }}{% if c.end_date != c.start_date %} to {{ c.end_date }}{% endif %}</td><td>{{ t.status(c.status) }}</td>
+    <td><a href="{{ url_for('edit', kind='campaign', row_id=c.campaign_id) }}" aria-label="Edit {{ c.title }}">Edit</a></td></tr>
+  {% endfor %}
+  {{ t.empty(campaigns, 7, 'No campaigns yet.') }}
+  </tbody>
+</table></div>
+<section>
+  <div class="head"><h2>Partner NGOs</h2><a class="button quiet" href="{{ url_for('edit', kind='ngo') }}">Add NGO</a></div>
+  <div class="scroll"><table>
+    <thead><tr><th>NGO</th><th>Focus</th><th>Focal person</th><th>City</th><th class="n">Campaigns</th><th class="n">Cash raised (Rs)</th><th class="n">Items raised</th><th><span class="sr">Edit</span></th></tr></thead>
+    <tbody>
+    {% for n in ngos %}
+    <tr><td>{{ n.ngo_name }}</td><td>{{ n.focus_area or '–' }}</td><td>{{ n.focal_person or '–' }}<br><small>{{ n.contact_phone or '' }}</small></td><td>{{ n.city or '–' }}</td>
+      <td class="n">{{ n.total_campaigns }}</td><td class="n">{{ n.total_cash|num }}</td><td class="n">{{ n.total_items|num }}</td>
+      <td><a href="{{ url_for('edit', kind='ngo', row_id=n.ngo_id) }}" aria-label="Edit {{ n.ngo_name }}">Edit</a></td></tr>
+    {% endfor %}
+    {{ t.empty(ngos, 8, 'No NGOs yet.') }}
+    </tbody>
+  </table></div>
+</section>
+{% endblock %}

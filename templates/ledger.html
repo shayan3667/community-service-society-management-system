@@ -1,0 +1,26 @@
+{% extends 'base.html' %}{% import '_tables.html' as t %}
+{% block title %}Donations & Aid{% endblock %}
+{% block content %}
+<h1>Donations & Aid</h1>
+<section>
+  <div class="head"><h2>Donations</h2><a class="button" href="{{ url_for('edit', kind='donation') }}">Add donation</a></div>
+  {{ t.donations(donations) }}
+</section>
+<section>
+  <div class="head"><h2>Distributions</h2><a class="button" href="{{ url_for('edit', kind='distribution') }}">Add distribution</a></div>
+  {{ t.distributions(distributions) }}
+</section>
+<section>
+  <div class="head"><h2>Donors</h2><a class="button quiet" href="{{ url_for('edit', kind='donor') }}">Add donor</a></div>
+  <div class="scroll"><table>
+    <thead><tr><th>Donor</th><th>Type</th><th>Contact</th><th class="n">Donations</th><th class="n">Cash given (Rs)</th><th><span class="sr">Edit</span></th></tr></thead>
+    <tbody>
+    {% for d in donors %}
+    <tr><td>{{ d.donor_name }}</td><td>{{ d.donor_type }}</td><td>{{ d.contact_info or '–' }}</td><td class="n">{{ d.donations }}</td><td class="n">{{ d.cash|num }}</td>
+      <td><a href="{{ url_for('edit', kind='donor', row_id=d.donor_id) }}" aria-label="Edit {{ d.donor_name }}">Edit</a></td></tr>
+    {% endfor %}
+    {{ t.empty(donors, 6, 'No donors yet.') }}
+    </tbody>
+  </table></div>
+</section>
+{% endblock %}

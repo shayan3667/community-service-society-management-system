@@ -1,0 +1,29 @@
+{% extends 'base.html' %}{% import '_tables.html' as t %}
+{% block title %}Dashboard{% endblock %}
+{% block content %}
+<h1>Dashboard</h1>
+<dl class="totals">
+  <div><dt>Volunteers</dt><dd>{{ totals.volunteers }}</dd></div>
+  <div><dt>Active campaigns</dt><dd>{{ totals.active }}</dd></div>
+  <div><dt>Verified hours</dt><dd>{{ totals.hours|num }}</dd></div>
+  <div><dt>Cash still available</dt><dd>Rs {{ totals.cash_left|num }}</dd></div>
+</dl>
+<section>
+  <h2>Shifts waiting for verification</h2>
+  {{ t.shifts(pending, origin='dashboard') }}
+</section>
+<section>
+  <h2>Campaign balances</h2>
+  <div class="scroll"><table>
+    <thead><tr><th>Campaign</th><th class="n">Cash donated</th><th class="n">Cash given out</th><th class="n">Cash left</th><th class="n">Items donated</th><th class="n">Items given out</th><th class="n">Items left</th></tr></thead>
+    <tbody>
+    {% for b in balances %}
+    <tr><td><a href="{{ url_for('campaign', campaign_id=b.campaign_id) }}">{{ b.title }}</a></td>
+      <td class="n">{{ b.cash_donated|num }}</td><td class="n">{{ b.cash_distributed|num }}</td><td class="n strong">{{ b.cash_left|num }}</td>
+      <td class="n">{{ b.items_donated|num }}</td><td class="n">{{ b.items_distributed|num }}</td><td class="n strong">{{ b.items_left|num }}</td></tr>
+    {% endfor %}
+    {{ t.empty(balances, 7, 'No campaigns yet.') }}
+    </tbody>
+  </table></div>
+</section>
+{% endblock %}

@@ -1,0 +1,26 @@
+{% extends 'base.html' %}
+{% block title %}DB Demo{% endblock %}
+{% block content %}
+<div class="head"><h1>DB Demo</h1><form method="post"><button>Run all {{ cases|length }} checks</button></form></div>
+<p class="hint">Each check runs on the live database, then is rolled back. The rules are enforced by SQL Server, not by this app.</p>
+{% if results %}<p class="notice {{ 'ok' if results.values()|rejectattr('passed')|list|length == 0 else 'error' }}" role="status">{{ results.values()|selectattr('passed')|list|length }} of {{ results|length }} behaved as expected.</p>{% endif %}
+{% for kind, title, preparation, sql, expected in cases %}
+{% set r = results.get(loop.index0) %}
+<article id="case-{{ loop.index0 }}">
+  <div class="head">
+    <h2><small>{{ kind }}</small> {{ title }}</h2>
+    <form method="post" action="{{ url_for('demo', _anchor='case-' ~ loop.index0) }}"><input type="hidden" name="case" value="{{ loop.index0 }}"><button class="quiet" aria-label="Run: {{ title }}">Run</button></form>
+  </div>
+  <p class="hint">Expected: {{ 'SQL Server blocks it' if expected else 'it succeeds' }}</p>
+  {% if preparation %}<details><summary>Preparation SQL</summary><pre>{{ preparation }}</pre></details>{% endif %}
+  <pre>{{ sql }}</pre>
+  {% if r %}
+  <div class="result {{ 'ok' if r.passed else 'error' }}">
+    <strong>{{ 'As expected' if r.passed else 'Not as expected' }}.</strong> {{ r.error or 'SQL Server returned:' }}
+    {% if r.rows %}<div class="scroll"><table><thead><tr>{% for k in r.rows[0] %}<th>{{ k }}</th>{% endfor %}</tr></thead>
+      <tbody>{% for row in r.rows %}<tr>{% for v in row.values() %}<td>{{ v }}</td>{% endfor %}</tr>{% endfor %}</tbody></table></div>{% endif %}
+  </div>
+  {% endif %}
+</article>
+{% endfor %}
+{% endblock %}

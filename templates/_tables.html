@@ -1,0 +1,61 @@
+{% macro status(text) %}<span class="tag {{ text|lower|replace(' ', '-') }}">{{ text }}</span>{% endmacro %}
+{% macro empty(rows, cols, text) %}{% if not rows %}<tr><td colspan="{{ cols }}" class="empty">{{ text }}</td></tr>{% endif %}{% endmacro %}
+
+{% macro amount(value, type) %}{{ 'Rs ' if type == 'Cash' }}{{ value|num }}{{ ' items' if type != 'Cash' }}{% endmacro %}
+
+{% macro shifts(rows, show_campaign=true, origin='shifts') %}
+<div class="scroll"><table>
+  <thead><tr><th>Volunteer</th>{% if show_campaign %}<th>Campaign</th>{% endif %}<th>Role</th><th class="n">Hours</th><th>Action</th></tr></thead>
+  <tbody>
+  {% for s in rows %}
+  <tr>
+    <td>{{ s.name }}</td>
+    {% if show_campaign %}<td><a href="{{ url_for('campaign', campaign_id=s.campaign_id) }}">{{ s.title }}</a></td>{% endif %}
+    <td>{{ s.task_role or '–' }}</td>
+    <td class="n">{{ s.hours_logged|num }}</td>
+    <td>{% if s.verified %}<span class="tag eligible">Verified</span>{% else %}
+      <div class="actions">
+      <form method="post" action="{{ url_for('shift_action', assignment_id=s.assignment_id, action='log') }}">
+        <input type="hidden" name="from" value="{{ origin }}">
+        <input class="hours" type="number" step="0.1" name="hours" value="{{ s.hours_logged|num }}" required aria-label="Hours for {{ s.name }}, {{ s.title }}">
+        <button class="quiet">Log hours</button>
+      </form>
+      <form method="post" action="{{ url_for('shift_action', assignment_id=s.assignment_id, action='verify') }}">
+        <input type="hidden" name="from" value="{{ origin }}">
+        <button aria-label="Verify {{ s.name }}, {{ s.title }}">Verify</button>
+      </form>
+      </div>{% endif %}</td>
+  </tr>
+  {% endfor %}
+  {{ empty(rows, 5, 'No shifts here yet.') }}
+  </tbody>
+</table></div>
+{% endmacro %}
+
+{% macro donations(rows, show_campaign=true) %}
+<div class="scroll"><table>
+  <thead><tr><th>Date</th><th>Donor</th>{% if show_campaign %}<th>Campaign</th>{% endif %}<th>Type</th><th class="n">Amount</th><th><span class="sr">Edit</span></th></tr></thead>
+  <tbody>
+  {% for d in rows %}
+  <tr><td>{{ d.donation_date }}</td><td>{{ d.donor_name }}</td>{% if show_campaign %}<td><a href="{{ url_for('campaign', campaign_id=d.campaign_id) }}">{{ d.title }}</a></td>{% endif %}
+    <td>{{ d.donation_type }}</td><td class="n">{{ amount(d.amount_or_qty, d.donation_type) }}</td>
+    <td><a href="{{ url_for('edit', kind='donation', row_id=d.donation_id) }}" aria-label="Edit donation from {{ d.donor_name }}">Edit</a></td></tr>
+  {% endfor %}
+  {{ empty(rows, 6, 'No donations yet.') }}
+  </tbody>
+</table></div>
+{% endmacro %}
+
+{% macro distributions(rows, show_campaign=true) %}
+<div class="scroll"><table>
+  <thead><tr><th>Date</th><th>Recipient</th>{% if show_campaign %}<th>Campaign</th>{% endif %}<th>Given through</th><th>Description</th><th class="n">Amount</th><th><span class="sr">Edit</span></th></tr></thead>
+  <tbody>
+  {% for a in rows %}
+  <tr><td>{{ a.dist_date }}</td><td>{{ a.recipient_group }}</td>{% if show_campaign %}<td><a href="{{ url_for('campaign', campaign_id=a.campaign_id) }}">{{ a.title }}</a></td>{% endif %}
+    <td>{{ a.ngo_name or 'Directly' }}</td><td>{{ a.item_description or '–' }}</td><td class="n">{{ amount(a.quantity_or_amount, a.distribution_type) }}</td>
+    <td><a href="{{ url_for('edit', kind='distribution', row_id=a.distribution_id) }}" aria-label="Edit distribution to {{ a.recipient_group }}">Edit</a></td></tr>
+  {% endfor %}
+  {{ empty(rows, 7, 'Nothing distributed yet.') }}
+  </tbody>
+</table></div>
+{% endmacro %}

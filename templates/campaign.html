@@ -1,0 +1,26 @@
+{% extends 'base.html' %}{% import '_tables.html' as t %}
+{% block title %}{{ c.title }}{% endblock %}
+{% block content %}
+<p><a href="{{ url_for('campaigns') }}">All campaigns</a></p>
+<div class="head"><h1>{{ c.title }}</h1><a class="button quiet" href="{{ url_for('edit', kind='campaign', row_id=c.campaign_id) }}">Edit campaign</a></div>
+<p class="hint">{{ t.status(c.status) }} {{ c.drive_type }} with {{ c.ngo_name }}{% if c.location %}, {{ c.location }}{% endif %}. {{ c.start_date }}{% if c.end_date != c.start_date %} to {{ c.end_date }}{% endif %}.</p>
+<section>
+  <h2>Balance</h2>
+  <div class="scroll"><table>
+    <thead><tr><th>Type</th><th class="n">Donated</th><th class="n">Given out</th><th class="n">Remaining</th></tr></thead>
+    <tbody>{% for r in balance %}<tr><td>{{ r.type }}</td><td class="n">{{ t.amount(r.donated, r.type) }}</td><td class="n">{{ t.amount(r.distributed, r.type) }}</td><td class="n strong">{{ t.amount(r.remaining, r.type) }}</td></tr>{% endfor %}</tbody>
+  </table></div>
+</section>
+<section>
+  <div class="head"><h2>Donations</h2><a class="button quiet" href="{{ url_for('edit', kind='donation', campaign_id=c.campaign_id) }}">Add donation</a></div>
+  {{ t.donations(donations, false) }}
+</section>
+<section>
+  <div class="head"><h2>Distributions</h2><a class="button quiet" href="{{ url_for('edit', kind='distribution', campaign_id=c.campaign_id) }}">Add distribution</a></div>
+  {{ t.distributions(distributions, false) }}
+</section>
+<section>
+  <div class="head"><h2>Volunteers</h2><a class="button quiet" href="{{ url_for('edit', kind='shift', campaign_id=c.campaign_id) }}">Assign volunteer</a></div>
+  {{ t.shifts(shifts, false) }}
+</section>
+{% endblock %}

@@ -1,0 +1,29 @@
+{% extends 'base.html' %}{% import '_tables.html' as t %}
+{% block title %}Volunteers{% endblock %}
+{% block content %}
+<div class="head"><h1>Volunteers</h1><a class="button" href="{{ url_for('edit', kind='volunteer') }}">Add volunteer</a></div>
+<p class="hint">A certificate needs 10 verified hours. Only verified shifts count.</p>
+<div class="scroll"><table>
+  <thead><tr><th>CMS ID</th><th>Name</th><th>Department</th><th class="n">Semester</th><th>Contact</th><th class="n">Verified hours</th><th>Certificate</th><th><span class="sr">Edit</span></th></tr></thead>
+  <tbody>
+  {% for v in volunteers %}
+  <tr><td>{{ v.cms_id }}</td><td>{{ v.name }}</td><td>{{ v.dept }}</td><td class="n">{{ v.semester }}</td>
+    <td>{{ v.phone or '–' }}<br><small>{{ v.email or '' }}</small></td><td class="n">{{ v.verified_hours|num }}</td><td>{{ t.status(v.certificate_status) }}</td>
+    <td><a href="{{ url_for('edit', kind='volunteer', row_id=v.volunteer_id) }}" aria-label="Edit {{ v.name }}">Edit</a></td></tr>
+  {% endfor %}
+  {{ t.empty(volunteers, 8, 'No volunteers yet.') }}
+  </tbody>
+</table></div>
+<section>
+  <div class="head"><h2>Executive members</h2><a class="button quiet" href="{{ url_for('edit', kind='executive') }}">Add executive</a></div>
+  <div class="scroll"><table>
+    <thead><tr><th>Position</th><th>Name</th><th>Year</th><th><span class="sr">Edit</span></th></tr></thead>
+    <tbody>
+    {% for e in executives %}
+    <tr><td>{{ e.position }}</td><td>{{ e.name }}</td><td>{{ e.tenure_year }}</td><td><a href="{{ url_for('edit', kind='executive', row_id=e.exec_id) }}" aria-label="Edit {{ e.position }}">Edit</a></td></tr>
+    {% endfor %}
+    {{ t.empty(executives, 4, 'No executive members yet.') }}
+    </tbody>
+  </table></div>
+</section>
+{% endblock %}

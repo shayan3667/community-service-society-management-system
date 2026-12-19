@@ -1,0 +1,7 @@
+{% extends 'base.html' %}
+{% block title %}Database problem{% endblock %}
+{% block content %}
+<h1>Database problem</h1>
+<p class="notice error" role="alert">{{ error }}</p>
+<p>Check that the SQL Server service is running, and that you have run <code>python setup_db.py</code> once.</p>
+{% endblock %}
