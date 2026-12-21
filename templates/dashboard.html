@@ -1,7 +1,11 @@
 {% extends 'base.html' %}{% import '_tables.html' as t %}
 {% block title %}Dashboard{% endblock %}
 {% block content %}
-<h1>Dashboard</h1>
+<div class="hero">
+  <p class="eyebrow">Admin dashboard</p>
+  <h1>Every drive, donation and hour, at a glance.</h1>
+  <p>Verify waiting shifts below, then watch each campaign's balance update.</p>
+</div>
 <dl class="totals">
   <div><dt>Volunteers</dt><dd>{{ totals.volunteers }}</dd></div>
   <div><dt>Active campaigns</dt><dd>{{ totals.active }}</dd></div>

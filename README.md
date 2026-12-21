@@ -59,6 +59,7 @@ The diagram is also in [`docs/erd.svg`](docs/erd.svg), which stays sharp at any 
 | 2 triggers | `01_schema-c.sql` | A campaign can never give out more than it collected, even when old records are edited or deleted |
 | 4 views | `03_views_queries.sql` | Verified hours and certificates, cash balance, in-kind balance, NGO summary |
 | 3 stored procedures | `04_procedures_c.sql` | Log hours, verify a shift, campaign balance |
+| Sign-in accounts | `05_accounts.sql` | Admin, Volunteer and NGO accounts. Also added to older databases by `setup_db.py` |
 | Sample data | `02_sample_data.sql` | Volunteers, NGOs, campaigns, donations and distributions |
 | Test scripts | `testcases.sql`, `tests_for_stored_procedures.sql` | For SSMS. Statements marked as failing are meant to show an error |
 
@@ -86,7 +87,11 @@ These numbers are for fresh sample data.
 
 ## Good to know
 
-- There is no login. The website only accepts connections from the same PC, and uses your Windows account for SQL Server.
+- **Accounts:** open **Sign up** on the first run. The very first account can be the **Admin**; after that people sign up
+  as a **Volunteer** (a CMS ID already on the list links that volunteer) or an **NGO** (an existing partner's exact name links it).
+  Admins see everything. Volunteers see their own shifts, hours and certificate and can log hours. NGOs see their campaigns,
+  balances, donations and aid, read-only. Everyone signs in again after the app restarts.
+- The website only accepts connections from the same PC, and uses your Windows account for SQL Server.
 - The 10 verified hours needed for a certificate is an assumption. To change it, edit the view in `03_views_queries.sql`
   and the note in `templates/volunteers.html`.
 - In-kind items are counted together per campaign, so 10 books and 10 food packs show as 20 items.

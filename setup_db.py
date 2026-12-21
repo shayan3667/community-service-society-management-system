@@ -11,7 +11,8 @@ import pyodbc
 
 import db
 
-SCRIPTS = ["01_schema-c.sql", "02_sample_data.sql", "03_views_queries.sql", "04_procedures_c.sql"]
+SCRIPTS = ["01_schema-c.sql", "02_sample_data.sql", "03_views_queries.sql", "04_procedures_c.sql",
+           "05_accounts.sql"]
 
 
 def run_script(cursor, name, database=db.DATABASE):
@@ -55,7 +56,12 @@ def find_server(database):
 if __name__ == "__main__":
     server, exists = find_server(db.DATABASE)
     if exists and "--reset" not in sys.argv:
-        print(f"{db.DATABASE} already exists on {server}, so nothing was changed.")
+        conn = db.connect("master", server, autocommit=True)
+        try:
+            run_script(conn.cursor(), "05_accounts.sql")  # adds the accounts table to older databases
+        finally:
+            conn.close()
+        print(f"{db.DATABASE} already exists on {server}, so its data was not changed.")
         print("To erase it and load the sample data again: python setup_db.py --reset")
     else:
         build(db.DATABASE, server)

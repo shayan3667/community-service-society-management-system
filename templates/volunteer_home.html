@@ -1,0 +1,40 @@
+{% extends 'base.html' %}{% import '_tables.html' as t %}
+{% block title %}My dashboard{% endblock %}
+{% block content %}
+{% set pct = [me.verified_hours / 10 * 100, 100]|min %}
+<div class="hero">
+  <p class="eyebrow">Volunteer · {{ me.dept }}, semester {{ me.semester }}</p>
+  <h1>Salam, {{ me.name }} 👋</h1>
+  <p>CMS ID {{ me.cms_id }}. Every verified hour brings you closer to your certificate.</p>
+</div>
+<dl class="totals">
+  <div><dt>Verified hours</dt><dd>{{ me.verified_hours|num }}</dd></div>
+  <div><dt>Shifts</dt><dd>{{ shifts|length }}</dd></div>
+  <div><dt>Certificate</dt><dd>{{ me.certificate_status }}</dd></div>
+</dl>
+<section>
+  <h2>Certificate progress</h2>
+  <div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="10" aria-valuenow="{{ [me.verified_hours, 10]|min|num }}" aria-label="Verified hours out of 10">
+    <span style="width: {{ pct }}%"></span>
+  </div>
+  <p class="hint">{{ me.verified_hours|num }} of 10 verified hours. Log your hours below, and an admin verifies them.</p>
+</section>
+<section>
+  <h2>My shifts</h2>
+  {{ t.shifts(shifts, origin='dashboard', can='log') }}
+</section>
+<section>
+  <h2>Upcoming and active campaigns</h2>
+  <div class="scroll"><table>
+    <thead><tr><th>Campaign</th><th>Type</th><th>Partner NGO</th><th>Location</th><th>Dates</th><th>Status</th></tr></thead>
+    <tbody>
+    {% for c in campaigns %}
+    <tr><td>{{ c.title }}</td><td>{{ c.drive_type }}</td><td>{{ c.ngo_name }}</td><td>{{ c.location or '–' }}</td>
+      <td>{{ c.start_date }}{% if c.end_date != c.start_date %} to {{ c.end_date }}{% endif %}</td><td>{{ t.status(c.status) }}</td></tr>
+    {% endfor %}
+    {{ t.empty(campaigns, 6, 'No campaigns coming up.') }}
+    </tbody>
+  </table></div>
+  <p class="hint">Want to join one? Ask an admin to assign you.</p>
+</section>
+{% endblock %}

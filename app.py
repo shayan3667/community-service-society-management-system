@@ -9,15 +9,23 @@ from inspect import cleandoc
 from urllib.parse import urlsplit
 
 import pyodbc
-from flask import Flask, abort, flash, g, redirect, render_template, request, url_for
+from flask import Flask, abort, flash, g, redirect, render_template, request, session, url_for
+from werkzeug.security import check_password_hash, generate_password_hash
 
 import db
 from db import error_text
 from demo_cases import CASES
 
 app = Flask(__name__)
-app.secret_key = os.urandom(32)  # only signs the short-lived notices after a save
+app.secret_key = os.urandom(32)  # signs the sign-in cookie, so everyone signs in again after a restart
 app.config["TRUSTED_HOSTS"] = ["127.0.0.1", "localhost"]
+app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+
+ROLES = ["Admin", "Volunteer", "NGO"]
+OPEN_PAGES = {"login", "signup", "static"}
+# Admins can open every page. The others only these.
+ROLE_PAGES = {"Volunteer": {"dashboard", "contributions", "logout", "shift_action"},
+              "NGO": {"dashboard", "contributions", "logout"}}
 
 DEPTS = ["Software Engineering", "Computer Engineering", "Electrical Engineering", "Computer Science"]
 DRIVE_TYPES = ["Ration Drive", "Charity Fundraiser", "Orphanage Visit", "School Visit", "Educational Drive", "Other"]
@@ -105,6 +113,19 @@ def same_origin_only():
         abort(403)
 
 
+@app.before_request
+def signed_in_only():
+    if request.endpoint is None or request.endpoint in OPEN_PAGES:  # None: the page does not exist
+        return None
+    user = session.get("user")
+    if not user:
+        return redirect(url_for("login"))
+    if user["role"] != "Admin" and request.endpoint not in ROLE_PAGES[user["role"]]:
+        flash("That page is only for admins.", "error")
+        return redirect(url_for("dashboard"))
+    return None
+
+
 @app.teardown_appcontext
 def close_db(_):
     if "db" in g:
@@ -123,6 +144,11 @@ def database_down(e):
 
 @app.get("/")
 def dashboard():
+    user = session["user"]
+    if user["role"] == "Volunteer":
+        return volunteer_home(user["volunteer_id"])
+    if user["role"] == "NGO":
+        return ngo_home(user["ngo_id"])
     return render_template(
         "dashboard.html",
         totals=query("""
@@ -131,15 +157,58 @@ def dashboard():
                    (SELECT COALESCE(SUM(verified_hours), 0) FROM vw_volunteer_hours) AS hours,
                    (SELECT COALESCE(SUM(cash_donated - cash_distributed), 0)
                     FROM vw_campaign_cash_balance) AS cash_left""")[0],
-        balances=query("""
-            SELECT c.campaign_id, c.title, c.cash_donated, c.cash_distributed,
-                   c.cash_donated - c.cash_distributed AS cash_left,
-                   i.items_donated, i.items_distributed,
-                   i.items_donated - i.items_distributed AS items_left
-            FROM vw_campaign_cash_balance c
-            JOIN vw_campaign_inkind_balance i ON i.campaign_id = c.campaign_id
-            ORDER BY c.campaign_id"""),
+        balances=balance_rows(),
         pending=shift_rows("WHERE a.verified = 0 AND a.hours_logged > 0"))
+
+
+def volunteer_home(volunteer_id):
+    me = query("""
+        SELECT v.*, h.verified_hours, h.certificate_status
+        FROM Volunteer v
+        JOIN vw_volunteer_hours h ON h.volunteer_id = v.volunteer_id
+        WHERE v.volunteer_id = ?""", (volunteer_id,))
+    if not me:  # the volunteer was deleted, and their account with it
+        return logout()
+    return render_template(
+        "volunteer_home.html", me=me[0],
+        shifts=shift_rows("WHERE a.volunteer_id = ?", (volunteer_id,)),
+        campaigns=query("""
+            SELECT c.*, n.ngo_name
+            FROM DriveCampaign c
+            JOIN PartnerNGO n ON n.ngo_id = c.ngo_id
+            WHERE c.status IN ('Planned', 'Active')
+            ORDER BY c.start_date"""))
+
+
+def ngo_home(ngo_id):
+    ngo = query("""
+        SELECT n.*, s.total_campaigns, s.total_cash, s.total_items
+        FROM PartnerNGO n
+        JOIN vw_ngo_summary s ON s.ngo_id = n.ngo_id
+        WHERE n.ngo_id = ?""", (ngo_id,))
+    if not ngo:
+        return logout()
+    return render_template(
+        "ngo_home.html", ngo=ngo[0],
+        campaigns=query("""
+            SELECT * FROM DriveCampaign WHERE ngo_id = ? ORDER BY start_date DESC""", (ngo_id,)),
+        balances=balance_rows("WHERE d.ngo_id = ?", (ngo_id,)),
+        donations=donation_rows("WHERE c.ngo_id = ?", (ngo_id,)),
+        distributions=distribution_rows("WHERE a.ngo_id = ? OR c.ngo_id = ?", (ngo_id, ngo_id)),
+        shifts=shift_rows("WHERE c.ngo_id = ?", (ngo_id,)))
+
+
+def balance_rows(where="", args=()):
+    return query(f"""
+        SELECT c.campaign_id, c.title, c.cash_donated, c.cash_distributed,
+               c.cash_donated - c.cash_distributed AS cash_left,
+               i.items_donated, i.items_distributed,
+               i.items_donated - i.items_distributed AS items_left
+        FROM vw_campaign_cash_balance c
+        JOIN vw_campaign_inkind_balance i ON i.campaign_id = c.campaign_id
+        JOIN DriveCampaign d ON d.campaign_id = c.campaign_id
+        {where}
+        ORDER BY c.campaign_id""", args)
 
 
 def shift_rows(where="", args=()):
@@ -229,6 +298,11 @@ def shifts():
 
 @app.post("/shifts/<int:assignment_id>/<any(log, verify):action>")
 def shift_action(assignment_id, action):
+    user = session["user"]
+    if user["role"] == "Volunteer":  # volunteers may only log hours on their own shifts
+        owner = query("SELECT volunteer_id FROM VolunteerAssignment WHERE assignment_id = ?", (assignment_id,))
+        if action != "log" or not owner or owner[0]["volunteer_id"] != user["volunteer_id"]:
+            abort(403)
     try:
         if action == "log":
             query("EXEC sp_log_hours ?, ?", (assignment_id, request.form.get("hours") or None))
@@ -298,6 +372,126 @@ def edit(kind, row_id=None):
     page = render_template("form.html", kind=kind, row_id=row_id, inputs=inputs,
                            values=values, error=error, back=back)
     return page, 400 if error else 200
+
+
+def sign_in(user_id):
+    user = query("SELECT user_id, username, role, volunteer_id, ngo_id FROM AppUser WHERE user_id = ?",
+                 (user_id,))[0]
+    session.clear()
+    session["user"] = user
+
+
+@app.route("/login", methods=["GET", "POST"])
+def login():
+    error = None
+    if request.method == "POST":
+        found = query("SELECT user_id, password_hash FROM AppUser WHERE username = ?",
+                      (request.form.get("username", "").strip(),))
+        if found and check_password_hash(found[0]["password_hash"], request.form.get("password", "")):
+            sign_in(found[0]["user_id"])
+            return redirect(url_for("dashboard"))
+        error = "Wrong username or password."
+    no_admin = not query("SELECT 1 FROM AppUser WHERE role = 'Admin'")
+    return render_template("login.html", error=error, no_admin=no_admin), 401 if error else 200
+
+
+@app.post("/logout")
+def logout():
+    session.clear()
+    return redirect(url_for("login"))
+
+
+def blank(name):
+    return request.form.get(name, "").strip() or None
+
+
+@app.route("/signup", methods=["GET", "POST"])
+def signup():
+    # Only the very first account may be an admin. After that, people sign up as volunteers or NGOs.
+    roles = ROLES if not query("SELECT 1 FROM AppUser WHERE role = 'Admin'") else ROLES[1:]
+    error = None
+    if request.method == "POST":
+        try:
+            user_id = create_account(roles)
+            g.db.commit()
+            sign_in(user_id)
+            flash("Welcome! Your account is ready.", "ok")
+            return redirect(url_for("dashboard"))
+        except ValueError as e:
+            error = str(e)
+        except pyodbc.Error as e:
+            if "db" not in g:
+                raise
+            error = error_text(e)
+        g.db.rollback()
+    page = render_template("signup.html", roles=roles, depts=DEPTS, values=request.form, error=error)
+    return page, 400 if error else 200
+
+
+def create_account(roles):
+    """Checks the sign-up form and adds the account, plus its volunteer or NGO if new. Raises ValueError."""
+    role, username, password = request.form.get("role"), blank("username") or "", request.form.get("password", "")
+    if role not in roles:
+        raise ValueError("Choose whether you are a volunteer or an NGO.")
+    if not re.fullmatch(r"[A-Za-z0-9_.]{3,50}", username):
+        raise ValueError("The username needs 3 to 50 letters, digits, dots or underscores.")
+    if len(password) < 8:
+        raise ValueError("The password needs at least 8 characters.")
+    if password != request.form.get("confirm"):
+        raise ValueError("The two passwords are different.")
+    if query("SELECT 1 FROM AppUser WHERE username = ?", (username,)):
+        raise ValueError("That username is taken. Try another one.")
+
+    volunteer_id = ngo_id = None
+    if role == "Volunteer":
+        # shortcut: anyone who knows a CMS ID can claim that volunteer. Fine while the app only runs on
+        # one PC; add email verification before putting it online.
+        found = query("""
+            SELECT v.volunteer_id, u.user_id
+            FROM Volunteer v
+            LEFT JOIN AppUser u ON u.volunteer_id = v.volunteer_id
+            WHERE v.cms_id = ?""", (blank("cms_id"),))
+        if found and found[0]["user_id"]:
+            raise ValueError("This CMS ID already has an account. Sign in instead.")
+        if found:
+            volunteer_id = found[0]["volunteer_id"]
+        else:
+            if not all(blank(c) for c in ("cms_id", "name", "dept", "semester")):
+                raise ValueError("New volunteers need a CMS ID, name, department and semester.")
+            volunteer_id = query("""
+                INSERT INTO Volunteer (cms_id, name, dept, semester, phone, email)
+                OUTPUT INSERTED.volunteer_id
+                VALUES (?, ?, ?, ?, ?, ?)""",
+                [blank(c) for c in ("cms_id", "name", "dept", "semester", "phone", "email")])[0]["volunteer_id"]
+    elif role == "NGO":
+        found = query("""
+            SELECT n.ngo_id, u.user_id
+            FROM PartnerNGO n
+            LEFT JOIN AppUser u ON u.ngo_id = n.ngo_id
+            WHERE n.ngo_name = ?""", (blank("ngo_name"),))
+        if found and found[0]["user_id"]:
+            raise ValueError("This NGO already has an account. Sign in instead.")
+        if found:
+            ngo_id = found[0]["ngo_id"]
+        else:
+            if not blank("ngo_name"):
+                raise ValueError("Enter the NGO's name.")
+            ngo_id = query("""
+                INSERT INTO PartnerNGO (ngo_name, focus_area, focal_person, contact_phone, city)
+                OUTPUT INSERTED.ngo_id
+                VALUES (?, ?, ?, ?, ?)""",
+                [blank(c) for c in ("ngo_name", "focus_area", "focal_person", "contact_phone", "city")])[0]["ngo_id"]
+
+    # Runs outside query() so the password hash never shows in the Show SQL panel.
+    return g.db.execute("""
+        INSERT INTO AppUser (username, password_hash, role, volunteer_id, ngo_id)
+        OUTPUT INSERTED.user_id
+        VALUES (?, ?, ?, ?, ?)""", username, generate_password_hash(password), role, volunteer_id, ngo_id).fetchval()
+
+
+@app.get("/contributions")
+def contributions():
+    return render_template("contributions.html")
 
 
 @app.route("/demo", methods=["GET", "POST"])

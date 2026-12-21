@@ -1,0 +1,53 @@
+{% extends 'base.html' %}{% import '_tables.html' as t %}
+{% block title %}My dashboard{% endblock %}
+{% block content %}
+<div class="hero">
+  <p class="eyebrow">Partner NGO{% if ngo.focus_area %} · {{ ngo.focus_area }}{% endif %}{% if ngo.city %} · {{ ngo.city }}{% endif %}</p>
+  <h1>{{ ngo.ngo_name }}</h1>
+  <p>{% if ngo.focal_person %}Focal person: {{ ngo.focal_person }}{% if ngo.contact_phone %}, {{ ngo.contact_phone }}{% endif %}.{% else %}Your campaigns with the Community Service Society.{% endif %}</p>
+</div>
+<dl class="totals">
+  <div><dt>Campaigns</dt><dd>{{ ngo.total_campaigns }}</dd></div>
+  <div><dt>Cash raised</dt><dd>Rs {{ ngo.total_cash|num }}</dd></div>
+  <div><dt>Items raised</dt><dd>{{ ngo.total_items|num }}</dd></div>
+</dl>
+<section>
+  <h2>Our campaigns</h2>
+  <div class="scroll"><table>
+    <thead><tr><th>Campaign</th><th>Type</th><th>Location</th><th>Dates</th><th>Status</th></tr></thead>
+    <tbody>
+    {% for c in campaigns %}
+    <tr><td>{{ c.title }}</td><td>{{ c.drive_type }}</td><td>{{ c.location or '–' }}</td>
+      <td>{{ c.start_date }}{% if c.end_date != c.start_date %} to {{ c.end_date }}{% endif %}</td><td>{{ t.status(c.status) }}</td></tr>
+    {% endfor %}
+    {{ t.empty(campaigns, 5, 'No campaigns with the society yet.') }}
+    </tbody>
+  </table></div>
+</section>
+<section>
+  <h2>Balances</h2>
+  <div class="scroll"><table>
+    <thead><tr><th>Campaign</th><th class="n">Cash donated</th><th class="n">Cash given out</th><th class="n">Cash left</th><th class="n">Items donated</th><th class="n">Items given out</th><th class="n">Items left</th></tr></thead>
+    <tbody>
+    {% for b in balances %}
+    <tr><td>{{ b.title }}</td>
+      <td class="n">{{ b.cash_donated|num }}</td><td class="n">{{ b.cash_distributed|num }}</td><td class="n strong">{{ b.cash_left|num }}</td>
+      <td class="n">{{ b.items_donated|num }}</td><td class="n">{{ b.items_distributed|num }}</td><td class="n strong">{{ b.items_left|num }}</td></tr>
+    {% endfor %}
+    {{ t.empty(balances, 7, 'No campaigns yet.') }}
+    </tbody>
+  </table></div>
+</section>
+<section>
+  <h2>Donations to our campaigns</h2>
+  {{ t.donations(donations, admin=false) }}
+</section>
+<section>
+  <h2>Aid given in our campaigns or through us</h2>
+  {{ t.distributions(distributions, admin=false) }}
+</section>
+<section>
+  <h2>Volunteers on our campaigns</h2>
+  {{ t.shifts(shifts, can='none') }}
+</section>
+{% endblock %}

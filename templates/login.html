@@ -1,0 +1,19 @@
+{% extends 'base.html' %}
+{% block title %}Sign in{% endblock %}
+{% block content %}
+<div class="auth">
+  <div class="auth-intro">
+    <h1>Serve. Track. <span class="glow">Grow.</span></h1>
+    <p>Volunteers, partner NGOs and the society's admins, each with their own view of every drive, donation and verified hour.</p>
+  </div>
+  <form method="post" class="card fields">
+    <h2>Sign in</h2>
+    {% if error %}<p class="notice error" role="alert">{{ error }}</p>{% endif %}
+    {% if no_admin %}<p class="notice ok">No admin yet. <a href="{{ url_for('signup') }}">Sign up</a> first: the first account can be the admin.</p>{% endif %}
+    <div><label for="username">Username</label><input id="username" name="username" autocomplete="username" value="{{ request.form.username }}" required autofocus></div>
+    <div><label for="password">Password</label><input id="password" name="password" type="password" autocomplete="current-password" required></div>
+    <button>Sign in</button>
+    <p class="hint">New here? <a href="{{ url_for('signup') }}">Create an account</a></p>
+  </form>
+</div>
+{% endblock %}

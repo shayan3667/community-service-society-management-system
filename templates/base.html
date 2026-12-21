@@ -4,17 +4,29 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}{% endblock %} · Community Service Society</title>
-  <link rel="icon" href="data:,">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🤝</text></svg>">
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
 <body>
+{% set user = session.get('user') %}
 <header>
-  <a class="brand" href="{{ url_for('dashboard') }}">Community Service Society <small>Management System</small></a>
+  <a class="brand" href="{{ url_for('dashboard') }}"><span class="logo" aria-hidden="true">🤝</span> Community Service Society <small>Management System</small></a>
+  {% if user %}
+  {% if user.role == 'Admin' %}
+  {% set links = [('dashboard', 'Dashboard'), ('volunteers', 'Volunteers'), ('campaigns', 'NGOs & Campaigns'), ('shifts', 'Shifts'), ('ledger', 'Donations & Aid'), ('demo', 'DB Demo'), ('contributions', 'Contributions')] %}
+  {% else %}
+  {% set links = [('dashboard', 'My dashboard'), ('contributions', 'Contributions')] %}
+  {% endif %}
   <nav aria-label="Main">
-    {% for endpoint, label in [('dashboard', 'Dashboard'), ('volunteers', 'Volunteers'), ('campaigns', 'NGOs & Campaigns'), ('shifts', 'Shifts'), ('ledger', 'Donations & Aid'), ('demo', 'DB Demo')] %}
+    {% for endpoint, label in links %}
     <a href="{{ url_for(endpoint) }}" {% if request.endpoint == endpoint %}aria-current="page"{% endif %}>{{ label }}</a>
     {% endfor %}
   </nav>
+  <form class="who" method="post" action="{{ url_for('logout') }}">
+    <span class="tag role-{{ user.role|lower }}">{{ user.role }}</span> <span>{{ user.username }}</span>
+    <button class="ghost">Sign out</button>
+  </form>
+  {% endif %}
 </header>
 <main>
   {% set messages = get_flashed_messages(with_categories=true) %}
@@ -23,7 +35,7 @@
   {% endfor %}
   {% block content %}{% endblock %}
   {% set previous = messages|selectattr(0, 'equalto', 'sql')|list %}
-  {% if previous or g.queries %}
+  {% if user and (previous or g.queries) %}
   <details class="sql">
     <summary>Show SQL</summary>
     {% for _, text in previous %}<h3>Your last action</h3><pre>{{ text }}</pre>{% endfor %}

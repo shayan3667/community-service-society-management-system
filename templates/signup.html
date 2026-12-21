@@ -1,0 +1,59 @@
+{% extends 'base.html' %}
+{% block title %}Sign up{% endblock %}
+{% block content %}
+{% set chosen = values.role or roles[0] %}
+<div class="auth">
+  <div class="auth-intro">
+    <h1>Join the <span class="glow">movement.</span></h1>
+    <p>Volunteers see their shifts, hours and certificate. NGOs see their campaigns, donations and the aid given through them.</p>
+  </div>
+  <form method="post" class="card fields" id="signup">
+    <h2>Create an account</h2>
+    {% if error %}<p class="notice error" role="alert">{{ error }}</p>{% endif %}
+    <fieldset class="roles">
+      <legend>I am</legend>
+      {% for r in roles %}
+      <label class="pick"><input type="radio" name="role" value="{{ r }}" {{ 'checked' if r == chosen }}> {{ {'Admin': '🛡️ An admin', 'Volunteer': '🙋 A volunteer', 'NGO': '🏢 An NGO'}[r] }}</label>
+      {% endfor %}
+    </fieldset>
+    <div><label for="username">Username</label><input id="username" name="username" autocomplete="username" value="{{ values.username }}" required pattern="[A-Za-z0-9_.]{3,50}" title="3 to 50 letters, digits, dots or underscores"></div>
+    <div><label for="password">Password <small>at least 8 characters</small></label><input id="password" name="password" type="password" autocomplete="new-password" minlength="8" required></div>
+    <div><label for="confirm">Password again</label><input id="confirm" name="confirm" type="password" autocomplete="new-password" minlength="8" required></div>
+
+    <fieldset class="extra" data-role="Volunteer">
+      <legend>About you</legend>
+      <p class="hint">Already on the society's list? Your CMS ID is enough.</p>
+      <div><label for="cms_id">CMS ID</label><input id="cms_id" name="cms_id" value="{{ values.cms_id }}" required></div>
+      <div><label for="name">Name</label><input id="name" name="name" autocomplete="name" value="{{ values.name }}"></div>
+      <div><label for="dept">Department</label>
+        <select id="dept" name="dept"><option value="">Choose one</option>{% for d in depts %}<option {{ 'selected' if values.dept == d }}>{{ d }}</option>{% endfor %}</select></div>
+      <div><label for="semester">Semester (1 to 8)</label><input id="semester" name="semester" type="number" min="1" max="8" value="{{ values.semester }}"></div>
+      <div><label for="phone">Phone <small>optional</small></label><input id="phone" name="phone" type="tel" value="{{ values.phone }}"></div>
+      <div><label for="email">Email <small>optional</small></label><input id="email" name="email" type="email" value="{{ values.email }}"></div>
+    </fieldset>
+
+    <fieldset class="extra" data-role="NGO">
+      <legend>About the NGO</legend>
+      <p class="hint">Already a partner? The exact NGO name is enough.</p>
+      <div><label for="ngo_name">NGO name</label><input id="ngo_name" name="ngo_name" value="{{ values.ngo_name }}" required></div>
+      <div><label for="focus_area">Focus area <small>optional</small></label><input id="focus_area" name="focus_area" value="{{ values.focus_area }}"></div>
+      <div><label for="focal_person">Focal person <small>optional</small></label><input id="focal_person" name="focal_person" value="{{ values.focal_person }}"></div>
+      <div><label for="contact_phone">Contact phone <small>optional</small></label><input id="contact_phone" name="contact_phone" type="tel" value="{{ values.contact_phone }}"></div>
+      <div><label for="city">City <small>optional</small></label><input id="city" name="city" value="{{ values.city }}"></div>
+    </fieldset>
+
+    <button>Create account</button>
+    <p class="hint">Have an account? <a href="{{ url_for('login') }}">Sign in</a></p>
+  </form>
+</div>
+<script>
+  // A disabled fieldset is hidden, skipped by validation and not sent.
+  const form = document.getElementById('signup');
+  function showRole() {
+    const role = form.querySelector('[name=role]:checked').value;
+    form.querySelectorAll('.extra').forEach(f => { f.disabled = f.hidden = f.dataset.role !== role; });
+  }
+  form.querySelectorAll('[name=role]').forEach(r => r.addEventListener('change', showRole));
+  showRole();
+</script>
+{% endblock %}

@@ -35,12 +35,30 @@ def rows(sql):
         conn.close()
 
 
+def signed_in(username, password="password1"):
+    client = web.app.test_client()
+    reply = client.post("/login", data={"username": username, "password": password})
+    assert reply.status_code == 302, reply.data
+    return client
+
+
+def sign_up(**form):
+    client = web.app.test_client()
+    return client, client.post("/signup", data={"password": "password1", "confirm": "password1"} | form)
+
+
 class AppTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        if not rows("SELECT 1 x FROM AppUser WHERE username = 'admin'"):
+            _, reply = sign_up(role="Admin", username="admin")
+            assert reply.status_code == 302, reply.data
+
     def setUp(self):
-        self.client = web.app.test_client()
+        self.client = signed_in("admin")
 
     def test_every_page_loads(self):
-        pages = ["/", "/volunteers", "/campaigns", "/campaigns/1", "/shifts", "/ledger", "/demo"]
+        pages = ["/", "/volunteers", "/campaigns", "/campaigns/1", "/shifts", "/ledger", "/demo", "/contributions"]
         pages += [f"/{kind}/new" for kind in web.FORMS]
         pages += [f"/{kind}/1/edit" for kind in web.FORMS if kind != "shift"]
         for page in pages:
@@ -123,6 +141,59 @@ class AppTest(unittest.TestCase):
         for t in threads:
             t.join()
         self.assertEqual(sorted(outcomes), ["blocked", "saved"])
+
+    def test_sign_in_is_needed(self):
+        anonymous = web.app.test_client()
+        for page in ["/", "/ledger", "/contributions"]:
+            with self.subTest(page):
+                self.assertTrue(anonymous.get(page).headers["Location"].endswith("/login"))
+        self.assertEqual(anonymous.get("/signup").status_code, 200)
+        self.assertEqual(anonymous.post("/login", data={"username": "admin", "password": "wrong"}).status_code, 401)
+
+    def test_sign_up_rules(self):
+        _, reply = sign_up(role="Admin", username="second_admin")
+        self.assertIn(b"volunteer or an NGO", reply.data)  # only the first account can be an admin
+        _, reply = sign_up(role="Volunteer", username="admin", cms_id="401002")
+        self.assertIn(b"username is taken", reply.data)
+        _, reply = sign_up(role="Volunteer", username="short", cms_id="401002", confirm="different")
+        self.assertIn(b"passwords are different", reply.data)
+        _, reply = sign_up(role="Volunteer", username="newbie", cms_id="999999", name="New Person")
+        self.assertIn(b"need a CMS ID, name, department and semester", reply.data)
+        self.assertFalse(rows("SELECT 1 x FROM AppUser WHERE username IN ('second_admin', 'short', 'newbie')"))
+
+    def test_volunteer_view(self):
+        # Laiba (401003) is already a volunteer, so the CMS ID alone links the account.
+        client, reply = sign_up(role="Volunteer", username="laiba", cms_id="401003")
+        self.assertEqual(reply.status_code, 302)
+        _, again = sign_up(role="Volunteer", username="laiba2", cms_id="401003")
+        self.assertIn(b"already has an account", again.data)
+        home = client.get("/").data.decode()
+        self.assertIn("Laiba Batool", home)
+        self.assertNotIn(">Verify<", home)
+        self.assertTrue(client.get("/ledger").headers["Location"].endswith("/"))
+
+        mine = rows("""SELECT a.assignment_id id FROM VolunteerAssignment a JOIN Volunteer v ON v.volunteer_id = a.volunteer_id
+                       WHERE v.cms_id = '401003' AND a.verified = 0""")[0]["id"]
+        other = rows("""SELECT a.assignment_id id FROM VolunteerAssignment a JOIN Volunteer v ON v.volunteer_id = a.volunteer_id
+                        WHERE v.cms_id <> '401003'""")[0]["id"]
+        self.assertEqual(client.post(f"/shifts/{mine}/verify").status_code, 403)
+        self.assertEqual(client.post(f"/shifts/{other}/log", data={"hours": "3"}).status_code, 403)
+        self.assertEqual(client.post(f"/shifts/{mine}/log", data={"hours": "3"}).status_code, 302)
+        self.assertEqual(rows(f"SELECT hours_logged h FROM VolunteerAssignment WHERE assignment_id = {mine}")[0]["h"], 3)
+
+    def test_new_volunteer_and_ngo_views(self):
+        client, reply = sign_up(role="Volunteer", username="fresh", cms_id="555555", name="Fresh Face",
+                                dept="Computer Science", semester="2")
+        self.assertEqual(reply.status_code, 302)
+        self.assertIn(b"Fresh Face", client.get("/").data)
+
+        client, reply = sign_up(role="NGO", username="hope", ngo_name="Hope Education Trust")
+        self.assertEqual(reply.status_code, 302)
+        home = client.get("/").data.decode()
+        self.assertIn("Hope Education Trust", home)
+        self.assertNotIn("/edit", home)
+        self.assertTrue(client.get("/volunteers").headers["Location"].endswith("/"))
+        self.assertEqual(client.get("/contributions").status_code, 200)
 
     def test_other_sites_cannot_post(self):
         self.assertEqual(self.client.post("/demo", headers={"Origin": "http://evil.example"}).status_code, 403)

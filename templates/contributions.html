@@ -1,0 +1,45 @@
+{% extends 'base.html' %}
+{% block title %}Contributions{% endblock %}
+{% block content %}
+{% set repo = 'https://github.com/shayan3667/community-service-society-management-system' %}
+{% set code = repo ~ '/blob/main/' %}
+{% set team = [
+  ('Muhammad Shayan Sarfraz', 'Front end + Back end', '🎨', [
+    ('Dashboard', url_for('dashboard')),
+    ('Page templates', repo ~ '/tree/main/templates'),
+    ('Styles (style.css)', code ~ 'static/style.css'),
+    ('Back end (app.py)', code ~ 'app.py')]),
+  ('Taha Ahmed', 'API', '🔌', [
+    ('Routes and queries (app.py)', code ~ 'app.py'),
+    ('Database connection (db.py)', code ~ 'db.py'),
+    ('Automated tests (test_app.py)', code ~ 'test_app.py')]),
+  ('Laiba Batool', 'DBMS', '🗄️', [
+    ('Live DB Demo', url_for('demo')),
+    ('Schema and triggers', code ~ 'db files/01_schema-c.sql'),
+    ('Views', code ~ 'db files/03_views_queries.sql'),
+    ('Stored procedures', code ~ 'db files/04_procedures_c.sql')]),
+  ('Noor Fatima', 'Documentation', '📚', [
+    ('README', repo ~ '#readme'),
+    ('ER diagram', code ~ 'docs/erd.png'),
+    ('Project proposal', code ~ 'project proposal/Project Proposal-2.pdf')]),
+] %}
+<div class="hero">
+  <p class="eyebrow">Database Systems project</p>
+  <h1>The team behind it</h1>
+  <p>Who built which part. Each link opens that part: pages here in the app, code on GitHub.</p>
+</div>
+<div class="team">
+  {% for name, part, icon, links in team %}
+  <article class="member" style="--i: {{ loop.index0 }}">
+    <div class="avatar" aria-hidden="true">{{ icon }}</div>
+    <h2>{{ name }}</h2>
+    <p class="part">{{ part }}</p>
+    <ul>
+      {% for label, href in links %}
+      <li><a href="{{ href }}" {% if href.startswith('http') %}target="_blank" rel="noopener"{% endif %}>{{ label }}{% if href.startswith('http') %} <span aria-hidden="true">↗</span><span class="sr">(opens GitHub in a new tab)</span>{% endif %}</a></li>
+      {% endfor %}
+    </ul>
+  </article>
+  {% endfor %}
+</div>
+{% endblock %}
