@@ -27,7 +27,7 @@
         <button aria-label="Verify {{ s.name }}, {{ s.title }}">Verify</button>
       </form>
       {% endif %}
-      </div>{% endif %}</td>
+      </div>{% endif %}{% if can == 'all' %} <a class="delete-link" href="{{ url_for('remove_record',kind='shift',row_id=s.assignment_id) }}">Delete shift</a>{% endif %}</td>
   </tr>
   {% endfor %}
   {{ empty(rows, 5, 'No shifts here yet.') }}

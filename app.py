@@ -4,7 +4,7 @@ import re
 import sys
 import threading
 import webbrowser
-from datetime import date
+from datetime import date, timedelta
 from inspect import cleandoc
 from urllib.parse import urlsplit
 
@@ -18,14 +18,15 @@ from demo_cases import CASES
 
 app = Flask(__name__)
 app.secret_key = os.urandom(32)  # signs the sign-in cookie, so everyone signs in again after a restart
+app.config["MAX_CONTENT_LENGTH"] = 6 * 1024 * 1024
 app.config["TRUSTED_HOSTS"] = ["127.0.0.1", "localhost"]
 app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
 
 ROLES = ["Admin", "Volunteer", "NGO"]
 OPEN_PAGES = {"login", "signup", "static"}
 # Admins can open every page. The others only these.
-ROLE_PAGES = {"Volunteer": {"dashboard", "contributions", "logout", "shift_action"},
-              "NGO": {"dashboard", "contributions", "logout"}}
+ROLE_PAGES = {"Volunteer": {"dashboard", "contributions", "logout", "shift_action", "community", "feedback", "upload_photo", "photo", "board_toggle"},
+              "NGO": {"dashboard", "contributions", "logout", "community", "feedback", "upload_photo", "photo", "board_toggle"}}
 
 DEPTS = ["Software Engineering", "Computer Engineering", "Electrical Engineering", "Computer Science"]
 DRIVE_TYPES = ["Ration Drive", "Charity Fundraiser", "Orphanage Visit", "School Visit", "Educational Drive", "Other"]
@@ -119,6 +120,9 @@ def signed_in_only():
         return None
     user = session.get("user")
     if not user:
+        return redirect(url_for("login"))
+    if not query("SELECT user_id FROM AppUser WHERE user_id = ?", (user["user_id"],)):
+        session.clear()
         return redirect(url_for("login"))
     if user["role"] != "Admin" and request.endpoint not in ROLE_PAGES[user["role"]]:
         flash("That page is only for admins.", "error")
@@ -349,6 +353,9 @@ def edit(kind, row_id=None):
     if request.method == "POST":
         values = {c: request.form.get(c, "").strip() or None for c in columns}
         try:
+            for column, label, input_type, required in fields:
+                if input_type == "tel" and values[column] and not re.fullmatch(r"[0-9]+", values[column]):
+                    raise ValueError(f"{label} must contain digits only (0–9).")
             if row_id is None:
                 query(f"INSERT INTO {table} ({', '.join(columns)})\nVALUES ({', '.join('?' * len(columns))})",
                       list(values.values()))
@@ -359,6 +366,8 @@ def edit(kind, row_id=None):
             if kind in ("shift", "donation", "distribution"):
                 return redirect(url_for("campaign", campaign_id=values["campaign_id"]))
             return redirect(url_for(back))
+        except ValueError as e:
+            error = str(e)
         except pyodbc.Error as e:
             if "db" not in g:
                 raise  # could not connect at all: show the error page
@@ -442,6 +451,9 @@ def create_account(roles):
     if query("SELECT 1 FROM AppUser WHERE username = ?", (username,)):
         raise ValueError("That username is taken. Try another one.")
 
+    for field in ("phone", "contact_phone"):
+        if blank(field) and not re.fullmatch(r"[0-9]+", blank(field)):
+            raise ValueError("Phone numbers must contain digits only (0-9).")
     volunteer_id = ngo_id = None
     if role == "Volunteer":
         # shortcut: anyone who knows a CMS ID can claim that volunteer. Fine while the app only runs on
@@ -520,6 +532,96 @@ def run_case(case):
     passed = error is None if expected is None else expected in (error or "")
     return {"rows": rows, "error": error, "passed": passed}
 
+
+@app.route("/volunteer/<int:volunteer_id>/delete", methods=["GET", "POST"])
+def delete_volunteer(volunteer_id):
+    found = query("SELECT volunteer_id, name FROM Volunteer WHERE volunteer_id = ?", (volunteer_id,))
+    if not found:
+        abort(404)
+    if request.method == "POST":
+        query("DELETE FROM WeeklyTask WHERE assigned_volunteer=?", (volunteer_id,))
+        query("DELETE FROM Volunteer WHERE volunteer_id = ?", (volunteer_id,))
+        saved("Volunteer deleted, together with their assignments, executive roles and linked account.")
+        return redirect(url_for("volunteers"))
+    return render_template("delete_volunteer.html", volunteer=found[0])
+
+
+@app.context_processor
+def weekly_board():
+    if request.endpoint != "dashboard" or not session.get("user"):
+        return {}
+    me = session["user"]
+    try:
+        start = date.fromisoformat(request.args.get("week", ""))
+    except ValueError:
+        start = date.today()
+    start -= timedelta(days=start.weekday())
+    end = start + timedelta(days=7)
+    tasks = query("""
+        SELECT t.*, COALESCE(v.name,n.ngo_name,u.username) AS username,
+               CASE WHEN v.volunteer_id IS NOT NULL THEN 'Volunteer' WHEN n.ngo_id IS NOT NULL THEN 'NGO' ELSE u.role END AS role
+        FROM WeeklyTask t LEFT JOIN Volunteer v ON v.volunteer_id=t.assigned_volunteer
+        LEFT JOIN PartnerNGO n ON n.ngo_id=t.assigned_ngo
+        JOIN AppUser u ON u.user_id = t.user_id
+        WHERE t.due_date >= ? AND t.due_date < ?
+        """ + ("" if me["role"] == "Admin" else " AND (t.user_id = ? OR t.assigned_volunteer = ? OR t.assigned_ngo = ?)") +
+        " ORDER BY t.due_date, t.done, t.task_id",
+        (start, end) if me["role"] == "Admin" else (start, end, me["user_id"], me["volunteer_id"], me["ngo_id"]))
+    return dict(board_days=[start + timedelta(days=i) for i in range(7)],
+                board_tasks=tasks, board_start=start, board_previous=start-timedelta(days=7),
+                board_next=end, board_today=date.today(),
+                board_people=query("SELECT CONVERT(varchar(30),user_id) user_id, username, role FROM AppUser WHERE role='Admin' UNION ALL SELECT CONCAT('v',volunteer_id),name,'Volunteer' FROM Volunteer UNION ALL SELECT CONCAT('n',ngo_id),ngo_name,'NGO' FROM PartnerNGO ORDER BY role,username")
+                if me["role"] == "Admin" else [])
+
+
+@app.post("/board/add")
+def board_add():
+    me = session["user"]
+    title = request.form.get("title", "").strip()
+    kind = request.form.get("kind")
+    color = request.form.get("color")
+    try:
+        due = date.fromisoformat(request.form.get("due_date", ""))
+        target = request.form.get("user_id", str(me["user_id"]))
+        prefix = target[:1]
+        assigned_v = int(target[1:]) if prefix == "v" else None
+        assigned_n = int(target[1:]) if prefix == "n" else None
+        owner = me["user_id"] if prefix in ("v", "n") else int(target)
+    except ValueError:
+        abort(400)
+    if not title or len(title) > 160 or kind not in ("Task", "Drive", "Shift") or color not in ("lemon", "rose", "mint", "lavender"):
+        abort(400)
+    if not query("SELECT user_id FROM AppUser WHERE user_id = ?", (owner,)):
+        abort(400)
+    if assigned_v is not None and not query("SELECT volunteer_id FROM Volunteer WHERE volunteer_id=?", (assigned_v,)):
+        abort(400)
+    if assigned_n is not None and not query("SELECT ngo_id FROM PartnerNGO WHERE ngo_id=?", (assigned_n,)):
+        abort(400)
+    query("INSERT INTO WeeklyTask (user_id,title,due_date,kind,color,assigned_volunteer,assigned_ngo) VALUES (?,?,?,?,?,?,?)",
+          (owner, title, due, kind, color, assigned_v, assigned_n))
+    saved("Note pinned to the weekly board.")
+    return redirect(url_for("dashboard", week=due.isoformat()) + "#weekly-board")
+
+
+@app.post("/board/<int:task_id>/toggle")
+def board_toggle(task_id):
+    me = session["user"]
+    notes = query("SELECT user_id, due_date, assigned_volunteer, assigned_ngo FROM WeeklyTask WHERE task_id = ?", (task_id,))
+    if not notes:
+        abort(404)
+    note = notes[0]
+    if (me["role"] != "Admin" and note["user_id"] != me["user_id"]
+            and not (me["volunteer_id"] and me["volunteer_id"] == note["assigned_volunteer"])
+            and not (me["ngo_id"] and me["ngo_id"] == note["assigned_ngo"])):
+        abort(403)
+    query("UPDATE WeeklyTask SET done = 1 - CONVERT(int, done) WHERE task_id = ?", (task_id,))
+    saved("Weekly note updated.")
+    return redirect(url_for("dashboard", week=notes[0]["due_date"].isoformat()) + "#weekly-board")
+
+
+from community import register as register_community
+
+register_community(app, query, saved, FORMS)
 
 if __name__ == "__main__":
     if "--open" in sys.argv:

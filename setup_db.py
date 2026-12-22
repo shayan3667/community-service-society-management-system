@@ -12,7 +12,7 @@ import pyodbc
 import db
 
 SCRIPTS = ["01_schema-c.sql", "02_sample_data.sql", "03_views_queries.sql", "04_procedures_c.sql",
-           "05_accounts.sql"]
+           "05_accounts.sql", "06_weekly_tasks.sql", "07_community.sql"]
 
 
 def run_script(cursor, name, database=db.DATABASE):
@@ -58,7 +58,9 @@ if __name__ == "__main__":
     if exists and "--reset" not in sys.argv:
         conn = db.connect("master", server, autocommit=True)
         try:
-            run_script(conn.cursor(), "05_accounts.sql")  # adds the accounts table to older databases
+            run_script(conn.cursor(), "05_accounts.sql")
+            run_script(conn.cursor(), "06_weekly_tasks.sql")
+            run_script(conn.cursor(), "07_community.sql")
         finally:
             conn.close()
         print(f"{db.DATABASE} already exists on {server}, so its data was not changed.")

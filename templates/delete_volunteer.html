@@ -1,0 +1,7 @@
+{% extends 'base.html' %}
+{% block title %}Delete volunteer{% endblock %}
+{% block content %}
+<h1>Delete {{ volunteer.name }}?</h1>
+<p>This permanently deletes this volunteer and their campaign assignments, executive roles planner notes and linked sign-in account.</p>
+<form method="post" class="actions"><button class="danger">Delete volunteer permanently</button><a href="{{ url_for('volunteers') }}">Cancel</a></form>
+{% endblock %}

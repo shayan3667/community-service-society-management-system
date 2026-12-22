@@ -28,7 +28,7 @@
       <div><label for="dept">Department</label>
         <select id="dept" name="dept"><option value="">Choose one</option>{% for d in depts %}<option {{ 'selected' if values.dept == d }}>{{ d }}</option>{% endfor %}</select></div>
       <div><label for="semester">Semester (1 to 8)</label><input id="semester" name="semester" type="number" min="1" max="8" value="{{ values.semester }}"></div>
-      <div><label for="phone">Phone <small>optional</small></label><input id="phone" name="phone" type="tel" value="{{ values.phone }}"></div>
+      <div><label for="phone">Phone <small>optional</small></label><input id="phone" name="phone" type="tel" inputmode="numeric" pattern="[0-9]+" title="Use digits only" oninput="this.value=this.value.replace(/[^0-9]/g,'')"  value="{{ values.phone }}"></div>
       <div><label for="email">Email <small>optional</small></label><input id="email" name="email" type="email" value="{{ values.email }}"></div>
     </fieldset>
 
@@ -38,7 +38,7 @@
       <div><label for="ngo_name">NGO name</label><input id="ngo_name" name="ngo_name" value="{{ values.ngo_name }}" required></div>
       <div><label for="focus_area">Focus area <small>optional</small></label><input id="focus_area" name="focus_area" value="{{ values.focus_area }}"></div>
       <div><label for="focal_person">Focal person <small>optional</small></label><input id="focal_person" name="focal_person" value="{{ values.focal_person }}"></div>
-      <div><label for="contact_phone">Contact phone <small>optional</small></label><input id="contact_phone" name="contact_phone" type="tel" value="{{ values.contact_phone }}"></div>
+      <div><label for="contact_phone">Contact phone <small>optional</small></label><input id="contact_phone" name="contact_phone" type="tel" inputmode="numeric" pattern="[0-9]+" title="Use digits only" oninput="this.value=this.value.replace(/[^0-9]/g,'')"  value="{{ values.contact_phone }}"></div>
       <div><label for="city">City <small>optional</small></label><input id="city" name="city" value="{{ values.city }}"></div>
     </fieldset>
 

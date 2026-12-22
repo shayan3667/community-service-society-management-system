@@ -3,7 +3,7 @@
 {% block title %}{{ heading }}{% endblock %}
 {% block content %}
 <h1>{{ heading }}</h1>
-{% if error %}<p class="notice error" role="alert"><strong>The database rejected this.</strong> {{ error }}</p>{% endif %}
+{% if error %}<p class="notice error" role="alert"><strong>Please check this entry.</strong> {{ error }}</p>{% endif %}
 <form method="post" class="fields">
   {% for column, label, type, required, options in inputs %}
   {% set value = values.get(column) %}
@@ -15,10 +15,11 @@
       {% for id, text in options %}<option value="{{ id }}" {{ 'selected' if id|string == value|string }}>{{ text }}</option>{% endfor %}
     </select>
     {% else %}
-    <input id="{{ column }}" name="{{ column }}" type="{{ type }}" {{ 'step=any' if type == 'number' }} value="{{ value if value is not none }}" {{ 'required' if required }}>
+    <input id="{{ column }}" name="{{ column }}" type="{{ type }}" {{ 'step=any' if type == 'number' }} {% if type == 'tel' %}inputmode="numeric" pattern="[0-9]+" title="Use digits only, 0–9" oninput="this.value=this.value.replace(/[^0-9]/g,'')"{% endif %} value="{{ value if value is not none }}" {{ 'required' if required }}>
     {% endif %}
   </div>
   {% endfor %}
   <div class="actions"><button>Save</button><a href="{{ url_for(back) }}">Cancel</a></div>
 </form>
+{% if row_id %}<p><a class="delete-link" href="{{ url_for('remove_record', kind=kind, row_id=row_id) }}">Delete this {{ kind }}</a></p>{% endif %}
 {% endblock %}

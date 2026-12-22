@@ -9,7 +9,7 @@
   {% for v in volunteers %}
   <tr><td>{{ v.cms_id }}</td><td>{{ v.name }}</td><td>{{ v.dept }}</td><td class="n">{{ v.semester }}</td>
     <td>{{ v.phone or '–' }}<br><small>{{ v.email or '' }}</small></td><td class="n">{{ v.verified_hours|num }}</td><td>{{ t.status(v.certificate_status) }}</td>
-    <td><a href="{{ url_for('edit', kind='volunteer', row_id=v.volunteer_id) }}" aria-label="Edit {{ v.name }}">Edit</a></td></tr>
+    <td><a href="{{ url_for('edit', kind='volunteer', row_id=v.volunteer_id) }}" aria-label="Edit {{ v.name }}">Edit</a> · <a class="delete-link" href="{{ url_for('delete_volunteer', volunteer_id=v.volunteer_id) }}" aria-label="Delete {{ v.name }}">Delete</a></td></tr>
   {% endfor %}
   {{ t.empty(volunteers, 8, 'No volunteers yet.') }}
   </tbody>

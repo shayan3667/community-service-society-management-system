@@ -1,0 +1,35 @@
+<section id="weekly-board" class="weekly-board" aria-label="Weekly to-do board">
+  <div class="board-heading">
+    <div><p class="eyebrow">A little planning, a bigger impact</p><h2>Your week, pinned.</h2><p>{{ board_start.strftime('%d %B') }} – {{ board_days[-1].strftime('%d %B %Y') }}</p></div>
+    <nav class="board-nav" aria-label="Choose week"><a href="{{ url_for('dashboard', week=board_previous.isoformat()) }}#weekly-board" aria-label="Previous week">←</a><a href="{{ url_for('dashboard') }}#weekly-board">This week</a><a href="{{ url_for('dashboard', week=board_next.isoformat()) }}#weekly-board" aria-label="Next week">→</a></nav>
+  </div>
+  <div class="board-legend"><span class="legend-dot"></span>{{ 'Assign a volunteer task, plan a drive or pin a note for an NGO' if session.user.role == 'Admin' else 'Your tasks and shifts · check them off as you go' }}</div>
+  <div class="week-grid">
+  {% for day in board_days %}
+    <div class="day-column {{ 'today' if day == board_today }}">
+      <div class="day-heading"><span>{{ day.strftime('%a') }}</span><strong>{{ day.strftime('%d') }}</strong>{% if day == board_today %}<small>Today</small>{% endif %}</div>
+      {% for note in board_tasks if note.due_date == day %}
+      <article class="sticky {{ note.color }} {{ 'is-done' if note.done }}">
+        <span class="note-pin" aria-hidden="true"></span>
+        <div class="note-kind">{{ 'NGO note' if note.role == 'NGO' else note.kind }}{% if note.done %} · Done{% endif %}</div>
+        <h3>{{ note.title }}</h3>
+        <p class="note-owner">{{ note.username }} · {{ note.role }}</p>
+        <form method="post" action="{{ url_for('board_toggle', task_id=note.task_id) }}"><button class="note-check" aria-label="{{ 'Reopen' if note.done else 'Complete' }} {{ note.title }}">{{ '↶ Reopen' if note.done else '✓ Mark done' }}</button></form>
+        {% if session.user.role == 'Admin' %}<a href="{{ url_for('remove_record',kind='task',row_id=note.task_id) }}">Delete note</a>{% endif %}
+      </article>
+      {% else %}<p class="day-empty">Room for good things.</p>{% endfor %}
+    </div>
+  {% endfor %}
+  </div>
+  {% if session.user.role == "Admin" %}<details class="pin-composer" open>
+    <summary>+ Pin something to your week</summary>
+    <form method="post" action="{{ url_for('board_add') }}" class="board-form">
+      <div class="note-title-field"><label for="note-title">What needs doing?</label><input id="note-title" name="title" maxlength="160" required placeholder="{{ 'Plan a drive, assign a shift…' if session.user.role == 'Admin' else 'Prepare for a shift…' }}"></div>
+      <div><label for="note-date">Due date</label><input id="note-date" name="due_date" type="date" value="{{ board_start }}" required></div>
+      <div><label for="note-kind">Type</label><select id="note-kind" name="kind"><option>Task</option><option>Drive</option><option {{ 'selected' if session.user.role != 'Admin' }}>Shift</option></select></div>
+      {% if session.user.role == 'Admin' %}<div><label for="note-owner">Assign to</label><select id="note-owner" name="user_id">{% for person in board_people %}<option value="{{ person.user_id }}" {{ 'selected' if person.user_id == session.user.user_id }}>{{ person.username }} · {{ person.role }}</option>{% endfor %}</select></div>{% endif %}
+      <div><label for="note-color">Note color</label><select id="note-color" name="color"><option value="lemon">Lemon</option><option value="rose">Rose</option><option value="mint">Mint</option><option value="lavender">Lavender</option></select></div>
+      <button type="submit">Pin note ↗</button>
+    </form>
+  </details>{% endif %}
+</section>

@@ -57,6 +57,57 @@ class AppTest(unittest.TestCase):
     def setUp(self):
         self.client = signed_in("admin")
 
+    def test_phone_validation_and_volunteer_delete(self):
+        data = dict(cms_id="909090", name="Delete Test", dept="Computer Science", semester="2", phone="03001234567")
+        self.assertEqual(self.client.post("/volunteer/new", data=data | {"phone": "abc-123"}).status_code, 400)
+        self.assertEqual(self.client.post("/volunteer/new", data=data).status_code, 302)
+        row = rows("SELECT volunteer_id, phone FROM Volunteer WHERE cms_id = '909090'")[0]
+        self.assertEqual(row["phone"], "03001234567")
+        path = f"/volunteer/{row['volunteer_id']}/delete"
+        self.assertEqual(self.client.get(path).status_code, 200)
+        self.assertEqual(self.client.post(path).status_code, 302)
+        self.assertFalse(rows("SELECT 1 x FROM Volunteer WHERE cms_id = '909090'"))
+
+    def test_weekly_board_ownership_and_completion(self):
+        from datetime import date
+        client, reply = sign_up(role="Volunteer", username="planner", cms_id="909091", name="Planner",
+                                dept="Computer Science", semester="2")
+        self.assertEqual(reply.status_code, 302)
+        owner = rows("SELECT user_id FROM AppUser WHERE username = 'planner'")[0]["user_id"]
+        note = dict(title="Prepare supplies", due_date=date.today().isoformat(), kind="Shift", color="mint", user_id=owner)
+        self.assertEqual(self.client.post("/board/add", data=note).status_code, 302)
+        task = rows("SELECT task_id FROM WeeklyTask WHERE title = 'Prepare supplies'")[0]["task_id"]
+        self.assertIn(b"Prepare supplies", client.get("/").data)
+        self.assertEqual(client.post(f"/board/{task}/toggle").status_code, 302)
+        self.assertTrue(rows(f"SELECT done FROM WeeklyTask WHERE task_id = {task}")[0]["done"])
+        outsider, _ = sign_up(role="NGO", username="outside", ngo_name="Outside Test")
+        self.assertNotIn(b"Prepare supplies", outsider.get("/").data)
+        self.assertEqual(outsider.post(f"/board/{task}/toggle").status_code, 403)
+        self.assertEqual(client.post("/board/add", data=note).status_code, 302)
+        self.assertEqual(self.client.post("/board/add", data=note | {"color": "invalid"}).status_code, 400)
+        self.assertTrue(client.post("/volunteer/1/delete").headers["Location"].endswith("/"))
+
+    def test_community_panels_and_media(self):
+        from io import BytesIO
+        from PIL import Image
+        client, _ = sign_up(role="Volunteer", username="phototest", cms_id="401001")
+        campaign = rows("SELECT TOP 1 campaign_id id FROM VolunteerAssignment WHERE volunteer_id=1")[0]["id"]
+        path = f"/community/goals/{campaign}"
+        self.assertEqual(self.client.post(path, data={"goal": 125000}).status_code, 302)
+        self.assertIn(b"125,000", self.client.get("/community").data)
+        self.assertNotIn(b'id="roster"', client.get("/community").data)
+        self.assertEqual(client.post("/community/feedback", data={"body":"Gallery test"}).status_code,302)
+        image = BytesIO()
+        Image.new("RGB",(8,8),"green").save(image,"PNG")
+        image.seek(0)
+        self.assertEqual(client.post("/community/photos", data={"campaign_id":campaign,"caption":"Field day","picture":(image,"field.png")}).status_code,302)
+        self.assertIn(b"Field day", client.get("/community").data)
+        self.assertIn(b"Gallery test", self.client.get("/community").data)
+        photo = rows("SELECT photo_id id FROM CampaignPhoto WHERE caption='Field day'")[0]["id"]
+        self.assertEqual(client.get(f"/community/photos/{photo}").mimetype,"image/jpeg")
+        self.assertEqual(self.client.post(f"/records/photo/{photo}/delete").status_code,302)
+        self.assertEqual(client.get(f"/community/photos/{photo}").status_code,404)
+
     def test_every_page_loads(self):
         pages = ["/", "/volunteers", "/campaigns", "/campaigns/1", "/shifts", "/ledger", "/demo", "/contributions"]
         pages += [f"/{kind}/new" for kind in web.FORMS]

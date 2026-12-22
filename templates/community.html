@@ -1,0 +1,25 @@
+{% extends 'base.html' %}
+{% block title %}Community{% endblock %}
+{% block content %}
+{% set admin = session.user.role == 'Admin' %}
+<div class="hub-title"><img src="{{ url_for('static',filename='crest.svg') }}" alt=""><div><small>Community Service Society</small><h1>Community hub</h1></div></div>
+<div class="hub-links"><a href="#goals">Donation goals</a><a href="#media">Campaign gallery</a><a href="#team">Executive team</a><a href="#feedback">Feedback</a>{% if admin %}<a href="#roster">User profiles</a>{% endif %}</div>
+<section id="goals"><h2>Donation goals</h2><div class="hub-grid">{% for c in campaigns %}
+<article class="fund-card"><h3>{{ c.title }}</h3><strong>Rs {{ c.cash_donated|num }}</strong> raised
+{% if c.cash_goal %}<p>Goal · Rs {{ c.cash_goal|num }} &nbsp; / &nbsp; {{ (100*c.cash_donated/c.cash_goal)|round|int }}%</p><progress value="{{ c.cash_donated }}" max="{{ c.cash_goal }}" aria-label="{{ c.title }} fundraising progress"></progress>{% else %}<p>Goal pending</p>{% endif %}
+{% if admin %}<details><summary>Set goal</summary><form method="post" action="{{ url_for('goal',campaign_id=c.campaign_id) }}"><label>Target in rupees <input name="goal" type="number" min="1" max="2147483647" value="{{ c.cash_goal or 100000 }}" required></label>
+<input aria-label="Adjust goal in rupees" type="range" min="1000" max="{{ [500000,c.cash_goal or 0]|max }}" step="1000" value="{{ c.cash_goal or 100000 }}" oninput="this.form.elements.goal.value=this.value"><button>Save goal</button></form></details>{% endif %}</article>
+{% else %}<p>No campaigns assigned yet.</p>{% endfor %}</div></section>
+<section id="media"><h2>Campaign gallery</h2>
+{% if campaigns %}<form class="fields" method="post" enctype="multipart/form-data" action="{{ url_for('upload_photo') }}">
+<label>Campaign<select name="campaign_id">{% for c in campaigns %}<option value="{{ c.campaign_id }}">{{ c.title }}</option>{% endfor %}</select></label>
+<label>Caption<input name="caption" maxlength="160" required></label><label>Campaign photo · JPEG, PNG or WebP<input type="file" accept="image/jpeg,image/png,image/webp" name="picture" required></label><button>Upload photo</button></form>{% endif %}
+<div class="hub-grid">{% for p in photos %}<figure><img loading="lazy" class="field-photo" src="{{ url_for('photo',photo_id=p.photo_id) }}" alt="{{ p.caption }}"><figcaption><b>{{ p.caption }}</b><br>{{ p.title }} · {{ p.author }}</figcaption>{% if admin %}<a href="{{ url_for('remove_record',kind='photo',row_id=p.photo_id) }}">Delete photo</a>{% endif %}</figure>{% else %}<p>No photos yet.</p>{% endfor %}</div></section>
+<section id="team"><h2>Executive team</h2><div class="hub-grid">{% for e in team %}<article class="exec-card"><small>{{ e.tenure_year }} · {{ e.position }}</small><h3>{{ e.name }}</h3><p>{{ e.dept }}</p></article>{% else %}<p>No executive members yet.</p>{% endfor %}</div></section>
+<section id="feedback"><h2>Feedback</h2><form class="fields" method="post" action="{{ url_for('feedback') }}"><label>Your feedback<textarea name="body" maxlength="1000" required rows="3"></textarea></label><button>Send feedback</button></form>
+{% for f in feedbacks %}<article><b>{{ f.author }}</b><p>{{ f.body }}</p>{% if admin %}<a href="{{ url_for('remove_record',kind='feedback',row_id=f.feedback_id) }}">Delete feedback</a>{% endif %}</article>{% endfor %}</section>
+{% if admin %}<section id="roster"><h2>User profiles</h2><div class="hub-grid">{% for p in people %}<article class="player"><div class="player-top"><img src="{{ url_for('static',filename='crest.svg') }}" alt=""><strong>#{{ '%02d'|format(p.user_id) if p.user_id else p.cms_id }}</strong></div>
+<small>{{ p.role }}</small><h3>{{ p.name or p.ngo_name or p.username }}</h3>{% if p.username %}<p>@{{ p.username }}</p>{% endif %}
+<dl>{% for label,value in [('Department',p.dept),('Semester',p.semester),('CMS ID',p.cms_id),('Verified hours',p.verified_hours),('City',p.city),('Focal person',p.focal_person),('Phone',p.phone or p.contact_phone),('Email',p.email)] if value is not none %}<dt>{{ label }}</dt><dd>{{ value }}</dd>{% endfor %}</dl>
+{% if p.user_id and p.user_id != session.user.user_id %}<a href="{{ url_for('remove_record',kind='account',row_id=p.user_id) }}">Delete account</a>{% endif %}</article>{% endfor %}</div></section>{% endif %}
+{% endblock %}

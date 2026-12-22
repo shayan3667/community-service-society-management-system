@@ -1,0 +1,4 @@
+{% extends 'base.html' %}{% block title %}Confirm deletion{% endblock %}
+{% block content %}<h1>Delete {{ kind }} #{{ row_id }}?</h1>
+<p>This is permanent. Linked assignments, roles, photos, accounts or planner notes may also be removed. SQL Server protects records required by other entries.</p>
+<form method="post" class="actions"><button class="danger">Delete {{ kind }} #{{ row_id }}</button><a href="{{ url_for(back) }}">Cancel</a></form>{% endblock %}
