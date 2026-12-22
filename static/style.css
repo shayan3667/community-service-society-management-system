@@ -99,11 +99,14 @@ header .ghost { box-shadow: none; }
 :focus-visible { outline: 3px solid #ffb057; outline-offset: 2px; }
 .actions { display: flex; gap: .6rem; align-items: center; }
 .actions form { display: flex; gap: .4rem; }
-input, select {
+input, select, textarea {
   font: inherit; padding: .5rem .75rem; border: 1px solid #c4c6d8; border-radius: 10px; background: #fff; color: inherit; width: 100%;
   transition: border-color .15s, box-shadow .15s;
 }
-input:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 4px rgb(91 61 245 / .15); outline: none; }
+input:focus, select:focus, textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 4px rgb(91 61 245 / .15); outline: none; }
+textarea { display: block; min-height: 8rem; margin-top: .4rem; resize: vertical; }
+#feedback .fields { max-width: none; padding: 1.25rem; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); }
+#feedback .fields button { justify-self: start; }
 input.hours { width: 5rem; }
 .fields { max-width: 34rem; display: grid; gap: 1rem; margin-top: 1rem; }
 label { display: block; font-weight: 600; margin-bottom: .25rem; }
