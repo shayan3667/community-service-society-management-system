@@ -53,6 +53,15 @@ If you used `start.bat`, its packages are in `.venv`, so write `.venv\Scripts\py
 
 The diagram is also in [`docs/erd.svg`](docs/erd.svg), which stays sharp at any size.
 
+### Chen notation ERD
+
+The same core eight-table model is shown below with rectangles for entities, ovals for attributes, and diamonds for relationships. Primary keys are underlined. Relationship labels use (minimum, maximum) participation. Foreign keys are expressed as relationships.
+
+![Chen ERD with entity boxes and attribute ovals](docs/erd-chen.png)
+
+[Open the scalable Chen diagram](docs/erd-chen.svg). Both diagrams cover the original core database. Account, planner, feedback and media tables are later extensions.
+
+
 | Part | File in `db files/` | What it does |
 |---|---|---|
 | 8 tables in 3NF | `01_schema-c.sql` | Primary and foreign keys, UNIQUE and CHECK rules |
